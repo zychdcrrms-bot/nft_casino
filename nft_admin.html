@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFT Casino — Admin</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0d0d12; color: #e4e4e7;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh; padding: 32px 16px 48px;
+    }
+    .wrap { max-width: 560px; margin: 0 auto; }
+    h1 {
+      font-size: 26px; font-weight: 700; letter-spacing: 0.5px;
+      background: linear-gradient(90deg, #a78bfa, #f472b6);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+    .sub { color: #71717a; font-size: 13px; margin-bottom: 22px; line-height: 1.45; }
+    .stats { display: flex; gap: 12px; margin-bottom: 18px; }
+    .stat {
+      flex: 1; background: #16161f; border: 1px solid #2a2a3a;
+      border-radius: 14px; padding: 14px 16px;
+    }
+    .stat .n { font-size: 22px; font-weight: 700; color: #f472b6; }
+    .stat .l { font-size: 12px; color: #71717a; margin-top: 2px; }
+    .card { background: #16161f; border: 1px solid #2a2a3a; border-radius: 16px; overflow: hidden; }
+    .row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-top: 1px solid #2a2a3a; gap: 12px;
+    }
+    .row:first-child { border-top: none; }
+    .row:hover { background: #1a1a24; }
+    .nick { color: #c4c4d4; font-size: 15px; flex: 1; }
+    .nick b { color: #a78bfa; }
+    .bal { color: #a3e635; font-weight: 600; font-size: 15px; white-space: nowrap; }
+    .empty { padding: 28px 16px; text-align: center; color: #71717a; font-size: 14px; }
+    .toolbar { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+    button {
+      padding: 12px 18px; border-radius: 12px; border: none;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      transition: transform 0.15s, opacity 0.2s;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-main { background: linear-gradient(135deg, #7c3aed, #db2777); color: #fff; }
+    .btn-ghost { background: #1c1c28; color: #a1a1aa; border: 1px solid #2e2e40; }
+    .btn-mini { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+    .mode {
+      display: inline-block; margin-top: 14px; font-size: 12px; color: #52525b;
+      padding: 6px 10px; background: #12121a; border-radius: 8px; border: 1px solid #27272a;
+    }
+    .mode.on { color: #a3e635; border-color: #3f6212; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>NFT Casino — Admin</h1>
+    <p class="sub">
+      Список всех аккаунтов, созданных в мини-приложении.<br>
+      Данные общие с казино (localStorage).
+    </p>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="n" id="count">0</div>
+        <div class="l">пользователей</div>
+      </div>
+      <div class="stat">
+        <div class="n" id="totalBal">$0</div>
+        <div class="l">сумма балансов</div>
+      </div>
+    </div>
+
+    <div class="card" id="list">
+      <div class="empty">Загрузка...</div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn-main" id="refresh">Обновить</button>
+      <button class="btn-ghost" id="clearAll">Очистить данные</button>
+    </div>
+
+    <div class="mode" id="mode">Режим: localStorage</div>
+  </div>
+
+  <script>
+    const LS_USERS = 'nft_casino_users_v2';
+
+    function lsGetUsers() {
+      try { return JSON.parse(localStorage.getItem(LS_USERS) || '{}'); }
+      catch { return {}; }
+    }
+
+    function loadUsers() {
+      const raw = lsGetUsers();
+      return Object.entries(raw)
+        .map(([nickname, info]) => ({
+          nickname,
+          balance: typeof info.balance === 'number' ? info.balance : 0
+        }))
+        .sort((a, b) => b.balance - a.balance);
+    }
+
+    function render() {
+      const list = document.getElementById('list');
+      try {
+        const users = loadUsers();
+        document.getElementById('count').textContent = users.length;
+        const sum = users.reduce((s, u) => s + (u.balance || 0), 0);
+        document.getElementById('totalBal').textContent = '$' + sum;
+
+        if (!users.length) {
+          list.innerHTML = '<div class="empty">Пока никого нет.<br>Зарегистрируйся в казино — появится здесь.</div>';
+          return;
+        }
+
+        list.innerHTML = users.map((u, i) => `
+          <div class="row">
+            <span class="nick">${i + 1}. <b>@${escapeHtml(u.nickname)}</b></span>
+            <span class="bal">$${u.balance}</span>
+            <button class="btn-ghost btn-mini" data-act="del" data-nick="${escapeHtml(u.nickname)}">✕</button>
+          </div>
+        `).join('');
+
+        list.querySelectorAll('button[data-act="del"]').forEach(btn => {
+          btn.onclick = () => {
+            const nick = btn.dataset.nick;
+            if (!confirm(`Удалить @${nick}?`)) return;
+            const users = lsGetUsers();
+            delete users[nick];
+            localStorage.setItem(LS_USERS, JSON.stringify(users));
+            render();
+          };
+        });
+      } catch (e) {
+        list.innerHTML = `<div class="empty" style="color:#f87171">${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    document.getElementById('refresh').onclick = render;
+    document.getElementById('clearAll').onclick = () => {
+      if (!confirm('Удалить всех локальных пользователей в этом браузере?')) return;
+      localStorage.removeItem(LS_USERS);
+      sessionStorage.removeItem('nft_session');
+      render();
+    };
+
+    render();
+    setInterval(() => {
+      if (document.visibilityState === 'visible') render();
+    }, 4000);
+  </script>
+</body>
+</html>
